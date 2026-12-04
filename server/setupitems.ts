@@ -59,7 +59,7 @@ export const SETUP_ITEMS: SetupItem[] = [
     manual: {
       label: 'Show steps',
       steps: [
-        'On your Mac: git clone https://github.com/linedesk/taskdesk-oss.git ~/Source/taskdesk, then cd ~/Source/taskdesk.',
+        'On your Mac: git clone https://github.com/linedesk/taskdesk.git ~/Source/taskdesk, then cd ~/Source/taskdesk.',
         'This Mac runs the agents: ./scripts/install.sh. Agents run on a server: TASKDESK_URL=https://<your server> ./scripts/install.sh.',
         'Open ~/Applications/Taskdesk.app. The item ticks itself the first time the app opens Taskdesk.',
       ],

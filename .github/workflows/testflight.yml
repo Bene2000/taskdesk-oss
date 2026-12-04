@@ -27,7 +27,7 @@ concurrency:
 jobs:
   testflight:
     # Needs the maintainers' App Store Connect key: only in their repository, never in forks.
-    if: github.repository == 'linedesk/taskdesk-oss'
+    if: contains(fromJSON('["linedesk/taskdesk", "linedesk/taskdesk-oss"]'), github.repository)
     name: Build and upload
     environment: testflight
     runs-on: macos-latest

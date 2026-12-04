@@ -186,7 +186,7 @@ What is different in server mode:
 Install (**Person:** has root on the server; the agent may run the steps over SSH when the person allows it):
 
 ```bash
-git clone https://github.com/linedesk/taskdesk-oss.git taskdesk && cd taskdesk
+git clone https://github.com/linedesk/taskdesk.git taskdesk && cd taskdesk
 sudo ./scripts/install-server.sh
 ```
 

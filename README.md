@@ -42,7 +42,7 @@ Taskdesk sends **no telemetry** and no analytics, and the app does not upload cr
 The easiest way: paste this one prompt into Claude Code (or Codex) on your Mac. The agent installs Taskdesk and the Mac app, connects a model, and sets up the rest: passwords and payment cards from 1Password with Face ID / Touch ID approvals, mail and calendar, the iPhone app, computer use, WhatsApp and notifications. It asks you only for sign-ins, keys (in hidden prompts) and taps on your devices.
 
 ```text
-Set up Taskdesk for me: follow https://github.com/linedesk/taskdesk-oss/blob/master/docs/AGENTS-SETUP.md step by step.
+Set up Taskdesk for me: follow https://github.com/linedesk/taskdesk/blob/master/docs/AGENTS-SETUP.md step by step.
 Recommend the full setup. Do every step yourself; stop only for my sign-ins, my keys (I type them into hidden
 prompts, never into this chat) and taps on my devices.
 ```

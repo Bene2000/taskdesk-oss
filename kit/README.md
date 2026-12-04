@@ -1,4 +1,4 @@
-> **Moved:** claude-kit is now part of Taskdesk (`kit/` in [linedesk/taskdesk](https://github.com/linedesk/taskdesk-oss)). This folder is the former standalone claude-kit repository.
+> **Moved:** claude-kit is now part of Taskdesk (`kit/` in [linedesk/taskdesk](https://github.com/linedesk/taskdesk)). This folder is the former standalone claude-kit repository.
 
 <p align="center">
   <img src="assets/logo.svg" width="120" alt="claude-kit logo">
@@ -53,7 +53,7 @@ Connectors
 ## Quick start
 
 ```bash
-gh repo clone linedesk/taskdesk-oss ~/Source/taskdesk
+gh repo clone linedesk/taskdesk ~/Source/taskdesk
 ```
 
 ```bash
