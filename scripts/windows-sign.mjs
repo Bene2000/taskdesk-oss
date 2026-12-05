@@ -114,7 +114,10 @@ export function createSigner(env = process.env) {
       fs.cpSync(vendor, copy, { recursive: true });
       const sdk = path.dirname(signtool);
       fs.copyFileSync(signtool, path.join(copy, 'signtool.exe'));
-      for (const f of fs.readdirSync(sdk)) if (/^signtool\.exe\.manifest$/i.test(f) || /^(appxsip|appxpackaging|opcservices|mssign32|wintrust)\.dll$/i.test(f)) fs.copyFileSync(path.join(sdk, f), path.join(copy, f));
+      // signtool's manifest names private assemblies next to it (Microsoft.Windows.Build.*.dll): they come along.
+      const along = fs.readdirSync(sdk).filter((f) => /^signtool\.exe\.manifest$/i.test(f) || /^Microsoft\.Windows\.Build\./i.test(f) || /^(appx\w*|opcservices|mssign32|wintrust)\.dll$/i.test(f));
+      for (const f of along) fs.copyFileSync(path.join(sdk, f), path.join(copy, f));
+      console.log(`Squirrel signs with ${signtool} (with ${along.join(', ') || 'no other file'}).`);
       return copy;
     },
     done() {
@@ -126,13 +129,17 @@ export function createSigner(env = process.env) {
 /** The files of `files` without an Authenticode signature (PowerShell's Get-AuthenticodeSignature). */
 function unsigned(files) {
   if (!files.length) return [];
-  const list = path.join(os.tmpdir(), `taskdesk-sign-list-${process.pid}.txt`);
-  fs.writeFileSync(list, files.join('\n'));
-  const ps = `Get-Content -LiteralPath '${list.replace(/'/g, "''")}' | ForEach-Object { if ((Get-AuthenticodeSignature -LiteralPath $_).Status -eq 'NotSigned') { $_ } }`;
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8' });
-  fs.rmSync(list, { force: true });
-  if (r.status !== 0) throw new Error(`Could not read the signatures: ${r.stderr}`);
-  return r.stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'taskdesk-sigs-'));
+  const list = path.join(dir, 'files.txt');
+  const script = path.join(dir, 'status.ps1');
+  fs.writeFileSync(list, files.join('\r\n'));
+  fs.writeFileSync(script, "param([string]$List)\r\nforeach ($f in Get-Content -LiteralPath $List) { if ($f) { Write-Output ('{0}|{1}' -f (Get-AuthenticodeSignature -LiteralPath $f).Status, $f) } }\r\n");
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-List', list], { encoding: 'utf8' });
+  fs.rmSync(dir, { recursive: true, force: true });
+  if (r.status !== 0) throw new Error(`Could not read the signatures: ${r.stderr || r.stdout}`);
+  const rows = r.stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean).map((l) => [l.slice(0, l.indexOf('|')), l.slice(l.indexOf('|') + 1)]);
+  if (rows.length !== files.length) throw new Error(`Read ${rows.length} signatures for ${files.length} files: ${r.stdout}${r.stderr}`);
+  return rows.filter(([status]) => status === 'NotSigned').map(([, f]) => f);
 }
 
 /** Every file Windows runs code from, in a folder (exe, dll, node). */
