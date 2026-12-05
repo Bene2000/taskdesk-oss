@@ -13,13 +13,15 @@
 // zip on Linux). --smoke starts the built app once (TASKDESK_SMOKE=1: it draws its first page and quits) and fails
 // when it did not. --installer (Windows) makes the Squirrel installer in <out>/installer: TaskdeskSetup.exe, and the
 // RELEASES file and full .nupkg the updates come from (.github/workflows/desktop-release.yml publishes them).
-// Code signing: with WINDOWS_CERT_FILE (a .pfx) and WINDOWS_CERT_PASSWORD set, the installer and every .exe in it are
+// Code signing (Windows, scripts/windows-sign.mjs): with Azure Artifact Signing (AZURE_SIGNING_*) or a .pfx
+// (WINDOWS_CERT_FILE, WINDOWS_CERT_PASSWORD) every .exe and .dll of the app, Squirrel's own and TaskdeskSetup.exe are
 // signed (signtool, timestamped); without them it is unsigned and SmartScreen warns on the first start.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { createSigner, peFiles } from './windows-sign.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(root, 'package.json'));
@@ -51,6 +53,7 @@ if (args.includes('--fingerprint')) {
     'assets/Taskdesk.ico',
     'assets/Taskdesk.png',
     'scripts/build-windows.mjs',
+    'scripts/windows-sign.mjs',
   ];
   for (const f of files) h.update(`${f}\0`).update(fs.readFileSync(path.join(root, f))).update('\0');
   h.update(`electron@${JSON.parse(fs.readFileSync(path.join(electronDir, 'package.json'), 'utf8')).version}`);
@@ -114,6 +117,21 @@ if (platform === 'win32') {
 }
 console.log(`Built ${path.relative(root, out)} ${version} (Electron ${electronVersion})`);
 
+// 2c. Windows: sign the app's own files (before the zip and the installer take them).
+let signer = null;
+if (platform === 'win32') {
+  try {
+    signer = createSigner();
+    if (signer) {
+      const signed = signer.sign(peFiles(out));
+      console.log(`Signed ${signed.length} files with ${signer.label} (${signer.signtool}).`);
+    }
+  } catch (err) {
+    console.error(`Signing failed: ${err.message}`);
+    process.exit(1);
+  }
+}
+
 // 3. Smoke test: the built app starts, draws its first page (the start page: no server here) and quits.
 if (args.includes('--smoke')) {
   const env = { ...process.env, TASKDESK_SMOKE: '1', TASKDESK_URL: 'http://127.0.0.1:9' };
@@ -159,12 +177,9 @@ if (args.includes('--installer')) {
   const { createWindowsInstaller } = await import('electron-winstaller');
   const installer = path.join(outRoot, 'installer');
   fs.rmSync(installer, { recursive: true, force: true });
-  const cert = process.env.WINDOWS_CERT_FILE;
-  if (cert && !fs.existsSync(cert)) {
-    console.error(`WINDOWS_CERT_FILE ${cert} is not there.`);
-    process.exit(1);
-  }
   await createWindowsInstaller({
+    // Signing: Squirrel signs what it adds (Update.exe, the stubs, Setup.exe) through its signtool.exe, here the SDK's.
+    ...(signer ? { vendorDirectory: signer.squirrelVendor(path.join(winstaller, 'vendor')), signWithParams: signer.squirrelParams } : {}),
     appDirectory: out,
     outputDirectory: installer,
     name: 'taskdesk',
@@ -179,8 +194,8 @@ if (args.includes('--installer')) {
     iconUrl: 'https://raw.githubusercontent.com/linedesk/taskdesk-oss/master/assets/Taskdesk.ico',
     noMsi: true,
     noDelta: true, // every update is the full package: simpler, and no older package needed at build time
-    ...(cert ? { signWithParams: `/a /f "${cert}" /p "${process.env.WINDOWS_CERT_PASSWORD || ''}" /fd sha256 /tr http://timestamp.digicert.com /td sha256` } : {}),
   });
   for (const f of fs.readdirSync(installer)) console.log(`Installer: ${path.relative(root, path.join(installer, f))}`);
-  if (!cert) console.log('Not signed (no WINDOWS_CERT_FILE): SmartScreen warns on the first start.');
+  if (!signer) console.log('Not signed (no AZURE_SIGNING_* or WINDOWS_CERT_FILE): SmartScreen warns on the first start.');
 }
+signer?.done();
