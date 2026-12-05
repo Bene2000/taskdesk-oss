@@ -134,7 +134,10 @@ function unsigned(files) {
   const script = path.join(dir, 'status.ps1');
   fs.writeFileSync(list, files.join('\r\n'));
   fs.writeFileSync(script, "param([string]$List)\r\nforeach ($f in Get-Content -LiteralPath $List) { if ($f) { Write-Output ('{0}|{1}' -f (Get-AuthenticodeSignature -LiteralPath $f).Status, $f) } }\r\n");
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-List', list], { encoding: 'utf8' });
+  // Without PSModulePath: started from PowerShell 7 it points at 7's modules, which Windows PowerShell cannot load.
+  const env = { ...process.env };
+  for (const k of Object.keys(env)) if (k.toLowerCase() === 'psmodulepath') delete env[k];
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-List', list], { encoding: 'utf8', env });
   fs.rmSync(dir, { recursive: true, force: true });
   if (r.status !== 0) throw new Error(`Could not read the signatures: ${r.stderr || r.stdout}`);
   const rows = r.stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean).map((l) => [l.slice(0, l.indexOf('|')), l.slice(l.indexOf('|') + 1)]);
