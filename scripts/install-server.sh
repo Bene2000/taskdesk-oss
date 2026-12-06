@@ -343,6 +343,12 @@ if systemd_up; then
       "$APP/scripts/person-gateway.sh" "$u" || warn "Taskdesk for $u: see above"
     done <"$ETC/kit.people"
   fi
+  # One person (the service's own user): the same unit, once the kit made a gateway.json. Without it the gateway ran
+  # only when started by hand, inside taskdesk.service, and every restart of Taskdesk (an update) ended it: the
+  # sessions lost their connectors until someone started it again.
+  if [ -f "$HOME_DIR/.config/taskdesk/gateway.json" ]; then
+    "$APP/scripts/person-gateway.sh" "$USER_NAME" || warn "Taskdesk for $USER_NAME: see above"
+  fi
   # New kit code: the running gateways load it with a restart (a few seconds without connectors).
   if [ "$kit_changes" != 0 ]; then
     for gu in $(systemctl list-units --plain --no-legend --state=active 'taskdesk-gateway@*' | awk '{print $1}'); do

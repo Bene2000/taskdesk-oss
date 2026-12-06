@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Sets up Taskdesk's command line and connector gateway for one person (Linux user td-<person>) on a server.
-# Run as root; safe to run again (install-server.sh runs it for every user in /etc/taskdesk/kit.people):
+# Run as root; safe to run again (install-server.sh runs it for every user in /etc/taskdesk/kit.people, and for the
+# service's own user taskdesk on a server for one person, once it has a gateway.json):
 #
-#   sudo ./scripts/person-gateway.sh td-<person>
+#   sudo ./scripts/person-gateway.sh td-<person>|taskdesk
 #
 # 1. Settings from older layouts move to ~/.config/taskdesk (`taskdesk _migrate` as that user).
 # 2. ~/.local/bin/taskdesk points to /opt/taskdesk/kit/bin/taskdesk.
@@ -16,8 +17,10 @@ ok() { printf '  \033[32m✓\033[0m %s\n' "$1"; }
 warn() { printf '  \033[33m!\033[0m %s\n' "$1"; }
 fail() { printf '  \033[31m✗\033[0m %s\n' "$1"; exit 1; }
 
-[ "$(id -u)" = 0 ] || fail "Run it as root: sudo $0 td-<person>"
-[[ $U =~ ^td-[a-z0-9-]+$ ]] || fail "Usage: $0 td-<person>"
+# td-<person> (several people), or taskdesk: the one person of a server without multiplayer, whose gateway would else
+# run only when started by hand, inside taskdesk.service, and end with every restart of Taskdesk.
+[[ $U =~ ^td-[a-z0-9-]+$ || $U = taskdesk ]] || fail "Usage: $0 td-<person>|taskdesk"
+[ "$(id -u)" = 0 ] || fail "Run it as root: sudo $0 $U"
 H="$(getent passwd "$U" | cut -d: -f6)"
 [ "$H" = "/home/$U" ] || fail "$U has no home /home/$U"
 [ -x "$KIT/bin/taskdesk" ] || fail "no Taskdesk in $KIT: run scripts/install-server.sh first"

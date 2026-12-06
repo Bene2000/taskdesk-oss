@@ -223,6 +223,12 @@ if [ -f "$DATA/people.json" ] || [ -f "$UNITDIR/taskdesk.service.d/multiplayer.c
   fi
 fi
 
+if [ -f "$HOME_DIR/.config/taskdesk/gateway.json" ]; then
+  echo "Connector gateway"
+  systemctl is-active -q "taskdesk-gateway@$USER_NAME" && ok "taskdesk-gateway@$USER_NAME runs" ||
+    bad "taskdesk-gateway@$USER_NAME is not running (a gateway started by hand ends with every restart of Taskdesk): sudo $APP/scripts/person-gateway.sh $USER_NAME"
+fi
+
 echo "Hardening (scripts/server/harden.sh)"
 if have ufw && ufw status 2>/dev/null | grep -q '^Status: active'; then
   ufw status verbose 2>/dev/null | grep -q 'deny (incoming)' && ok "ufw active, deny incoming" || bad "ufw does not deny incoming by default"
