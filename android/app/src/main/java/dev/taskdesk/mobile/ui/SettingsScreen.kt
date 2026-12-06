@@ -34,7 +34,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.taskdesk.mobile.BugReports
 import dev.taskdesk.mobile.RemindTimes
+import dev.taskdesk.mobile.api.BugReportRow
+import dev.taskdesk.mobile.api.BugReportsPage
 import dev.taskdesk.mobile.api.AccountUsage
 import dev.taskdesk.mobile.api.Me
 import dev.taskdesk.mobile.api.ProviderUsage
@@ -45,6 +48,8 @@ class SettingsActions(
     val voice: (Boolean) -> Unit,
     val refreshUsage: () -> Unit,
     val unpair: () -> Unit,
+    val reportBug: () -> Unit = {},
+    val bugOffers: (Boolean) -> Unit = {},
     val protected: (() -> Unit)? = null,
     val computer: (() -> Unit)? = null,
 )
@@ -60,6 +65,7 @@ fun SettingsScreen(
     server: String,
     offline: Boolean,
     actions: SettingsActions,
+    bugReports: BugReportsPage? = null,
 ) {
     val p = LocalPalette.current
     var unpairing by remember { mutableStateOf(false) }
@@ -73,6 +79,7 @@ fun SettingsScreen(
             item { SwitchRow("Open the next task after a decision", "After Archive or a reminder, the oldest task in Needs you opens at once. This phone only.", autoNext, true, actions.autoNext) }
             item { SwitchRow("Working as its own chip", "Needs you and Working as two lists instead of one Active list.", me?.workingChip == true, me != null && !offline, actions.workingChip) }
             item { SwitchRow("Voice input", "The mic for voice messages and dictation, on every device.", me?.voice != false, me != null && !offline, actions.voice) }
+            item { SwitchRow("Offer bug reports on errors", "When a task hits an error, a card offers to send a report to the Taskdesk team.", bugReports?.offers != false, bugReports != null && !offline, actions.bugOffers) }
 
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -83,6 +90,11 @@ fun SettingsScreen(
             if (accounts.isEmpty() && providers.isEmpty()) item { Text("Loading…", color = p.inkFaint, modifier = Modifier.padding(horizontal = 16.dp)) }
             items(accounts, key = { "a-" + (it.id ?: it.email) }) { a -> AccountRow(a) }
             items(providers.filter { it.kind != "claude" }, key = { "p-" + it.id }) { pr -> ProviderRow(pr) }
+
+            item { Head("Bug reports") }
+            item { NavRow("Report a bug", "Tell the Taskdesk team what went wrong or what you would like. You see what is sent.", actions.reportBug) }
+            if (bugReports?.sending == false) item { Text("Sending is off on your Taskdesk: reports stay there.", style = MaterialTheme.typography.bodySmall, color = p.inkFaint, modifier = Modifier.padding(horizontal = 16.dp)) }
+            items(bugReports?.reports.orEmpty().sortedByDescending { it.at }, key = { "r-" + it.id }) { r -> ReportRow(r) }
 
             if (actions.protected != null || actions.computer != null) item { Head("Access") }
             actions.protected?.let { v -> item { NavRow("Protected", "Protected accounts, website logins and SMS codes: agents get them only with your approval here.", v) } }
@@ -184,6 +196,23 @@ private fun UsageBar(label: String, pct: Double, resetsAt: Double?) {
     resetsAt?.takeIf { it > System.currentTimeMillis() }?.let {
         Text("Resets ${RemindTimes.text(it.toLong())}", style = MaterialTheme.typography.labelSmall, color = p.inkFaint, modifier = Modifier.padding(start = 64.dp))
     }
+}
+
+/** One sent report: its words (or the error), when, and its state. */
+@Composable
+private fun ReportRow(r: BugReportRow) {
+    val p = LocalPalette.current
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(r.text.ifBlank { r.summary.orEmpty() }.ifBlank { if (r.kind == "idea") "Idea" else "Bug" }, color = p.ink, maxLines = 2, modifier = Modifier.weight(1f))
+            Text(BugReports.statusLabel(r.status), style = MaterialTheme.typography.labelSmall, color = if (r.status == "refused") p.danger else p.inkFaint, modifier = Modifier.padding(start = 8.dp))
+        }
+        Text(
+            (if (r.kind == "idea") "Idea" else "Bug") + " · " + RemindTimes.text(r.at.toLong()),
+            style = MaterialTheme.typography.labelSmall, color = p.inkFaint,
+        )
+    }
+    HorizontalDivider(color = p.line, modifier = Modifier.padding(start = 16.dp))
 }
 
 @Composable
