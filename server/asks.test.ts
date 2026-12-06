@@ -90,10 +90,10 @@ test('a side question keeps the card: the agent answers in text and puts up no n
   assert.match(note, /close the card with close_question/);
 });
 
-test('usesSudo: sudo at the start or after ;, &&, ||, | and inside $(…), not inside a word', () => {
-  for (const c of ['sudo systemctl enable --now x', '  sudo -n true', 'cd /tmp && sudo make install', 'true; sudo ls', 'false || sudo ls', 'echo x | sudo tee /etc/x', 'echo $(sudo cat /etc/x)'])
+test('usesSudo: sudo at the start, on a later line or after ;, &&, ||, | and inside $(…), not inside a word', () => {
+  for (const c of ['sudo systemctl enable --now x', '  sudo -n true', 'cd /tmp && sudo make install', 'true; sudo ls', 'false || sudo ls', 'echo x | sudo tee /etc/x', 'echo $(sudo cat /etc/x)', 'cd /tmp\nsudo make install', 'set -e\n  sudo -n true\necho done'])
     assert.equal(usesSudo(c), true, c);
-  for (const c of ['systemctl --user restart x', 'sudoedit /etc/x', 'echo pseudo', 'apt-get install sudoku', 'grep sudo /etc/group'])
+  for (const c of ['systemctl --user restart x', 'sudoedit /etc/x', 'echo pseudo', 'apt-get install sudoku', 'grep sudo /etc/group', 'cd /tmp\nmake install\necho sudo'])
     assert.equal(usesSudo(c), false, c);
 });
 

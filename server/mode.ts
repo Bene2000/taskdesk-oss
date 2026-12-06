@@ -3,7 +3,6 @@
 // Everything Mac-only checks the flags below, so the Mac behaves exactly as before when TASKDESK_MODE is not set.
 import fs from 'node:fs';
 import os from 'node:os';
-import { isMultiplayer } from './people.ts';
 
 export type Mode = 'mac' | 'server';
 
@@ -55,6 +54,11 @@ export function noNewPrivs(status?: string): boolean {
   return /^NoNewPrivs:\s*1\s*$/m.test(s);
 }
 
-/** Server mode: sudo always fails for the agents and in the embedded terminal. Single user they inherit the
- *  service's NoNewPrivileges; with several people they run in taskdesk-as units that set it. */
-export const sudoBlocked = () => server && (isMultiplayer() || noNewPrivs());
+/**
+ * Server mode: sudo always fails for the agents and in the embedded terminal, read from the real flag of this process,
+ * which every child inherits (single user: deploy/taskdesk.service sets NoNewPrivileges=yes). A shared server runs the
+ * service with NoNewPrivileges=no (scripts/install-server.sh's drop-in, for the setuid sudo of the taskdesk-as
+ * wrapper), so this stays false there: deploy/taskdesk-as sets NoNewPrivileges=yes only on the units of people not in
+ * /etc/taskdesk/people.sudo, and people with sudo (add-person.sh --sudo) can run `sudo -n …` in their units.
+ */
+export const sudoBlocked = () => server && noNewPrivs();

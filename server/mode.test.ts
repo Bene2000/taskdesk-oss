@@ -238,7 +238,7 @@ test('noNewPrivs reads the NoNewPrivs line of /proc/self/status', async () => {
   assert.equal(noNewPrivs('Name:\tnode\n'), false, 'an older kernel without the line');
 });
 
-test('sudoBlocked: never on the Mac; on a server with the flag or with several people', { skip: !setpriv && 'no setpriv here' }, () => {
+test('sudoBlocked: never on the Mac; on a server only with the flag, also with several people', { skip: !setpriv && 'no setpriv here' }, () => {
   const code = `const m = await import('./mode.ts'); console.log(JSON.stringify(m.sudoBlocked()));`;
   assert.equal(inMode({}, code, flagged), false, 'the Mac never says so');
   assert.equal(inMode({ TASKDESK_MODE: 'server' }, code, flagged), true);
@@ -251,8 +251,9 @@ const p = await import('./people.ts');
 fs.writeFileSync(path.join(process.env.TASKDESK_DATA, 'people.json'), JSON.stringify({ people: [] }));
 console.error = () => {};
 p.reloadPeople();
-console.log(JSON.stringify(m.sudoBlocked()));`;
-  assert.equal(inMode({ TASKDESK_MODE: 'server' }, multi), true, 'several people: the taskdesk-as units set the flag');
+console.log(JSON.stringify([p.isMultiplayer(), m.sudoBlocked()]));`;
+  if (!flagHere) assert.deepEqual(inMode({ TASKDESK_MODE: 'server' }, multi), [true, false], 'several people, service without the flag (NoNewPrivileges=no): sudo cards stay');
+  assert.deepEqual(inMode({ TASKDESK_MODE: 'server' }, multi, flagged), [true, true], 'several people, but the flag is set: refused');
 });
 
 test('ask_user on a server with the flag: a sudo command for the terminal is refused without a card; a Mac command still gets one', { skip: !setpriv && 'no setpriv here' }, () => {
