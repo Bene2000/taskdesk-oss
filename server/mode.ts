@@ -1,7 +1,9 @@
 // Where this service runs: on the person's Mac (the default) or on a Linux server (TASKDESK_MODE=server).
 // Server mode has no Keychain, no Electron app, no keep awake, no local Chrome and (by default) no dictation.
 // Everything Mac-only checks the flags below, so the Mac behaves exactly as before when TASKDESK_MODE is not set.
+import fs from 'node:fs';
 import os from 'node:os';
+import { isMultiplayer } from './people.ts';
 
 export type Mode = 'mac' | 'server';
 
@@ -38,3 +40,21 @@ export function publicHosts(): string[] {
     .map((h) => h.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/:\d+$/, ''))
     .filter((h) => /^[a-z0-9.-]+$/.test(h));
 }
+
+/** The process status (/proc/self/status) says NoNewPrivs: then sudo cannot become root, in this process and in
+ *  everything it starts (systemd NoNewPrivileges, deploy/taskdesk.service). Off Linux there is no such file. */
+export function noNewPrivs(status?: string): boolean {
+  let s = status;
+  if (s === undefined) {
+    try {
+      s = fs.readFileSync('/proc/self/status', 'utf8');
+    } catch {
+      return false;
+    }
+  }
+  return /^NoNewPrivs:\s*1\s*$/m.test(s);
+}
+
+/** Server mode: sudo always fails for the agents and in the embedded terminal. Single user they inherit the
+ *  service's NoNewPrivileges; with several people they run in taskdesk-as units that set it. */
+export const sudoBlocked = () => server && (isMultiplayer() || noNewPrivs());
