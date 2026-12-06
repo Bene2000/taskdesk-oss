@@ -74,7 +74,8 @@ function replaceToken(run: string): string {
 }
 const PHONE = /\+\d[\d\s().-]{6,}\d|\b00[1-9][\d\s()/.-]{6,}\d|\(\d{3}\)\s?\d{3}[\s.-]?\d{4}|\b\d{3}[\s.-]\d{3}[\s.-]\d{4}\b|\b\d{10,15}\b/g;
 const OCTET = '(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)';
-const IPV4 = new RegExp(`(?<![A-Za-z0-9.])(?:${OCTET}\\.){3}${OCTET}(?!\\.?[A-Za-z0-9])`, 'g');
+// Not a version after a name (a browser version after its name).
+const IPV4 = new RegExp(`(?<![A-Za-z0-9.])(?<![A-Za-z]/)(?:${OCTET}\\.){3}${OCTET}(?!\\.?[A-Za-z0-9])`, 'g');
 const IPV6 = /(?<![A-Za-z0-9:.])(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}(?![\w:])|(?<![A-Za-z0-9:.])(?:[0-9a-f]{1,4}:){1,6}:[0-9a-f]{0,4}(?::[0-9a-f]{1,4}){0,5}(?![\w:])/gi;
 const KEY_VALUE = /\b((?:api[_-]?key|token|secret|password|passwd|authorization|bearer|cookie|session)["']?\s*[:=]\s*["']?)([^\s"',;]{6,})/gi;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -510,7 +511,7 @@ export function offerReport(taskId: string, source: Exclude<ReportSource, 'manua
   addEvent(taskId, {
     kind: 'ask',
     question: 'Report this error to the Taskdesk team?',
-    context: `${source === 'orchestrator' ? 'Taskdesk noticed a problem' : 'Taskdesk hit an error'}: ${short}\n\nThe report holds the error with its stack trace, the versions and this task's technical steps (tool names, failed steps, no chat text). Keys, emails, names, addresses and hosts are masked. Type a note in the reply box first to add it.`,
+    context: `${source === 'orchestrator' ? 'Taskdesk noticed a problem' : 'Taskdesk hit an error'}: ${short}\n\nThe report holds the error with its stack trace, the versions and this task's technical steps (tool names, failed steps, no chat text). Keys, emails, names, addresses and hosts are masked. See it first to add a note or a screenshot.`,
     options: [
       { label: 'Send report', reply: 'bug-send' },
       { label: 'See it first', reply: 'bug-look', description: 'Opens the report: what is sent, a screenshot and your note' },

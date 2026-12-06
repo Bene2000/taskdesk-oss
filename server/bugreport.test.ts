@@ -30,6 +30,8 @@ test('mask: secrets, emails, phones, IPs, homes, tailnet hosts and known words',
   assert.ok(!m.includes('abcdef123456'));
   // Code stays readable.
   assert.equal(br.mask('TypeError: x is undefined at server/runner.ts:120:5 (127.0.0.1)', []), 'TypeError: x is undefined at server/runner.ts:120:5 (127.0.0.1)');
+  assert.equal(br.mask('Chrome/140.0.0.0 Safari', []), 'Chrome/140.0.0.0 Safari');  // private-scan: allow a browser version, not an address
+  assert.equal(br.mask('http://192.0.2.7:80/x', []), 'http://[ip]:80/x');
 });
 
 test('trailOf: no chat text, failures and errors kept, repeats folded', () => {

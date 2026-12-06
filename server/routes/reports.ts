@@ -9,7 +9,8 @@ import type { Router } from './router.ts';
 import { json, readBody, route } from './router.ts';
 import type { Ctx } from '../ctx.ts';
 import { can } from '../authz.ts';
-import { getTask } from '../store.ts';
+import { getEvents, getTask, patchEvent } from '../store.ts';
+import { activity } from '../activity.ts';
 import { getSettings, saveSettings } from '../settings.ts';
 import { buildReport, getStored, offerReport, overLimit, previewOf, reportUrl, reportsOf, sendReport, SCREENSHOT_MAX_BYTES, type BuildInput, type ClientInfo, type Parts } from '../bugreport.ts';
 
@@ -26,7 +27,7 @@ function inputOf(ctx: Ctx, body: Record<string, unknown>): BuildInput | { error:
   return {
     person: ctx.person,
     kind: body.kind === 'idea' ? 'idea' : 'bug',
-    source: body.source === 'crash' ? 'crash' : 'manual',
+    source: body.source === 'crash' ? 'crash' : undefined,
     text: typeof body.text === 'string' ? body.text : '',
     contact: typeof body.contact === 'string' ? body.contact : undefined,
     task,
@@ -60,9 +61,13 @@ export function register(router: Router) {
       return json(res, 200, r.ok ? { ok: true, text: 'Shown to the person on a card. Go on with your work; do not ask again.' } : { ok: false, text: `Not shown: ${r.why}.` });
     }
     if (parts.length === 3 && parts[2] === 'preview' && method === 'POST') {
-      const input = inputOf(ctx, await readBody(req, BODY));
+      const body = await readBody(req, BODY);
+      const input = inputOf(ctx, body);
       if ('error' in input) return json(res, input.status, { error: input.error });
-      return json(res, 200, { report: previewOf(buildReport(input)), sending: reportUrl() !== null });
+      // An offered report previews as it will be sent: its source and error summary.
+      const offered = typeof body.offer === 'string' ? getStored(body.offer) : null;
+      const mine = offered && (offered.person ?? null) === (ctx.person ?? null) ? offered : null;
+      return json(res, 200, { report: previewOf(buildReport({ ...input, ...(mine ? { source: mine.report.source, summary: mine.report.summary, id: mine.id } : {}) })), sending: reportUrl() !== null });
     }
     if (parts.length === 3 && method === 'GET') {
       const s = getStored(parts[2]);
@@ -77,7 +82,16 @@ export function register(router: Router) {
       if ('error' in input) return json(res, input.status, { error: input.error });
       if (!input.text?.trim() && !input.task && typeof body.offer !== 'string') return json(res, 400, { error: 'Say in a few words what happened.' });
       if (overLimit(ctx.person)) return json(res, 429, { error: 'At most 10 reports an hour. Try again later.' });
-      const s = await sendReport({ ...input, offerId: typeof body.offer === 'string' ? body.offer : undefined });
+      const offer = typeof body.offer === 'string' ? body.offer : undefined;
+      const s = await sendReport({ ...input, offerId: offer });
+      // Sent from an offer's "See it first": its card is answered.
+      if (offer && s.task) {
+        const card = getEvents(s.task).find((e) => e.kind === 'ask' && e.proposal?.kind === 'bug' && e.proposal.report === offer && !e.answered);
+        if (card) {
+          patchEvent(s.task, card.id, { answered: true });
+          activity(s.task, 'report', s.status === 'sent' ? 'Bug report sent to the Taskdesk team' : "Bug report kept: Taskdesk sends it when the team's server answers");
+        }
+      }
       return json(res, 200, { id: s.id, status: s.status, error: s.status === 'sent' ? null : (s.lastError ?? null) });
     }
     return json(res, 404, { error: 'Not found' });
