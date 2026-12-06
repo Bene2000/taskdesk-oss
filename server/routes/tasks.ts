@@ -3,6 +3,7 @@ import { isAuto, ROUTE_START } from '../modelroute.ts';
 import { dropStaleGrants } from '../vaultmcp.ts';
 import { cardTodoFields } from '../todos.ts';
 import fs from 'node:fs';
+import { answerOffer, type ClientInfo } from '../bugreport.ts';
 import type { Router } from './router.ts';
 import { expandHome, json, jsonGz, readBody, route } from './router.ts';
 import { modelFor } from './accounts.ts';
@@ -320,10 +321,22 @@ function proposeBudget(task: Task, bot: { name: string; face: string; budget: nu
   return `The budget stays $${bot.budget}/month for now: ${ownerName(task)} got a card to approve $${usd}/month. Do not ask again; Taskdesk tells you the answer.`;
 }
 
-async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string): Promise<{ status: number; body: unknown }> {
+async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string, reportNote = '', client?: unknown): Promise<{ status: number; body: unknown }> {
   const p = card.proposal!;
   const owner = task.owner ?? null;
   const notOwner = isMultiplayer() && owner !== ctx.person;
+  if (p.kind === 'bug') {
+    // A bug report leaves the machine: only the task's owner sends it, never an agent.
+    if (ctx.actor.kind === 'agent' || ctx.via || notOwner) return { status: 403, body: { error: 'Only the owner of this task sends its bug report.' } };
+    const r = await answerOffer(task.id, p.report, choice, reportNote, client && typeof client === 'object' ? (client as ClientInfo) : undefined);
+    if (r.close) {
+      patchEvent(task.id, card.id, { answered: true });
+      const sent = (r.body.report as { status?: string } | undefined)?.status;
+      if (choice === 'bug-send') activity(task.id, 'report', sent === 'sent' ? 'Bug report sent to the Taskdesk team' : 'Bug report kept: Taskdesk sends it when the team\'s server answers');
+      if (choice === 'bug-never') activity(task.id, 'report', 'No more bug report offers (⌘K turns them on again)');
+    }
+    return { status: r.status, body: r.body };
+  }
   if (p.kind === 'budget') {
     // Only a person approves money: never an agent, also not the Bot's own (it proposed it).
     if (ctx.actor.kind === 'agent' || ctx.via || (isMultiplayer() && !can(ctx, task, 'reply'))) return { status: 403, body: { error: 'Only a person approves a Bot\'s budget.' } };
@@ -565,8 +578,9 @@ export function register(router: Router) {
           const card = found?.proposal ? found : undefined;
           if (card && card.options.some((o) => (o.reply ?? o.label) === picked)) {
             if (card.answered) return json(res, 409, { error: 'This card was already answered.' });
-            const r = await answerProposal(ctx, task, card, picked);
-            if (note && r.status < 400) void sendAs(ctx, task.id, note, mode);
+            const r = await answerProposal(ctx, task, card, picked, note, body.client);
+            // A bug report's note goes into the report (answerProposal), not to the agent.
+            if (note && r.status < 400 && card.proposal?.kind !== 'bug') void sendAs(ctx, task.id, note, mode);
             return json(res, r.status, r.body);
           }
           const text = withNote(picked, note);

@@ -65,8 +65,9 @@ Rules:
 - If the agent says it is done but skipped tracking steps that the repo rules require (issue status, assignee, required labels, task list entry), choose "continue" and name the missing step.
 - You may read files in the working folder (Read, Grep, Glob) to check repo rules. Do not change anything.
 - Reply with ONLY one JSON object, no prose before or after:
-{"action":"continue"|"answer"|"escalate","message":"<text to send to the agent; empty for escalate>","reason":"<one short sentence for ${n}>","stuck":true|false}
-"stuck": true only when the agent goes in circles: the same error or failed attempt again and again, or no progress over several turns.`;
+{"action":"continue"|"answer"|"escalate","message":"<text to send to the agent; empty for escalate>","reason":"<one short sentence for ${n}>","stuck":true|false,"bug":"<optional>"}
+"stuck": true only when the agent goes in circles: the same error or failed attempt again and again, or no progress over several turns.
+"bug": only when Taskdesk itself misbehaved in this conversation: a taskdesk tool failed or answered with an error that is not the agent's wrong input, Taskdesk crashed or lost the session, a card or schedule did not work as described. One plain sentence of what went wrong, with the tool and error text. Taskdesk then offers ${n} to report it to the Taskdesk team. Leave it out for errors of the project, its tests, the person's services, usage limits or sign-ins.`;
 
 /** The task that "Let an agent fix it" starts when this Mac's disk, memory or CPU is near its limit (server/system.ts). */
 export const systemFixPrompt = (n: string, problems: string[]) => `${S ? `This server (${hubName()}) is` : 'This Mac is'} near its limit: ${problems.join('; ')}. Free it up so the Taskdesk agents work normally again.

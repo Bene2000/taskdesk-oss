@@ -53,6 +53,8 @@ import * as media from './routes/media.ts';
 import * as agents from './routes/agents.ts';
 import * as notify from './routes/notify.ts';
 import * as errorRoutes from './routes/errors.ts';
+import * as reportRoutes from './routes/reports.ts';
+import { startReportTimers } from './bugreport.ts';
 import * as mobilePair from './routes/mobile.ts';
 import * as siteLogins from './routes/sitelogins.ts';
 import * as todosRoutes from './routes/todos.ts';
@@ -78,7 +80,7 @@ const SOCKET = process.env.TASKDESK_SOCKET?.trim() || '';
 const ADMIN_SOCKET = process.env.TASKDESK_ADMIN_SOCKET?.trim() || '';
 
 const router = new Router();
-for (const m of [tasks, system, media, accounts, places, settings, mac, connectors, logins, browser, agents, notify, mobilePair, siteLogins, todosRoutes, whatsappRoutes, usageRoutes, botRoutes, setupRoutes, errorRoutes]) m.register(router);
+for (const m of [tasks, system, media, accounts, places, settings, mac, connectors, logins, browser, agents, notify, mobilePair, siteLogins, todosRoutes, whatsappRoutes, usageRoutes, botRoutes, setupRoutes, errorRoutes, reportRoutes]) m.register(router);
 
 /** Server-wide changes that are the admin's in multiplayer (in route modules that do not check it themselves). */
 const adminOnly = (method: string, parts: string[]) => parts[1] === 'places' && method !== 'GET';
@@ -386,6 +388,7 @@ server.listen(PORT, '127.0.0.1', () => {
   if (isServer() && !DEMO) planBrowsers();
   recover();
   startTimers();
+  startReportTimers();
   startOpenModelRefresh();
   // Every person's nightly retro task (new people too, so it checks again every hour).
   const retro = () => { try { ensureRetro(); } catch (e) { console.error('retro:', e); } };
